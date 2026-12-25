@@ -144,8 +144,8 @@ class Api:
             try: err = json.loads(e.read().decode("utf-8")).get("error", {})
             except Exception: err = {}
             raise ApiError(e.code, err.get("code", "http_" + str(e.code)), err.get("message", str(e)))
-        except urllib.error.URLError as e:
-            raise ApiError(0, "network", "Could not reach " + BASE + ": " + str(e.reason))
+        except OSError as e:  # no connection, or one that went quiet part way
+            raise ApiError(0, "network", "Could not reach " + BASE + ": " + str(getattr(e, "reason", e)))
         self.calls += 1
         if ttl:
             with open(cache, "w", encoding="utf-8") as f: json.dump(body, f)
@@ -184,7 +184,8 @@ def load_key(json_mode):
 def team_profile(api, team_id):
     """Last 10 finished matches: form (last 5), points for and against, home and away records."""
     body = api.get(f"/v1/teams/{team_id}/form", {"last": 10}, "form")
-    rows = body.get("data", [])
+    # A match with no result yet, or one called off, counts for nothing.
+    rows = [m for m in body.get("data") or [] if m.get("result") in ("W", "D", "L")]
     pf = pa = 0; home = {"W": 0, "D": 0, "L": 0}; away = {"W": 0, "D": 0, "L": 0}
     for m in rows:
         is_home = m["home"]["id"] == team_id
@@ -260,7 +261,11 @@ def main():
         plan = {"free": "Free key", "archive": "Archive", "live": "Live"}.get(usage.get("plan"), usage.get("plan"))
         box("rugby-form-guide " + VERSION, [c(WHITE + ";1", "Plan: ") + c(LIME + ";1", plan) + c(SOFT, f"   {usage.get('remaining')} of {usage.get('limit')} lookups left today"),
                                             c(SOFT, "Cached answers in ./data are reused, so running again costs little.")], LIME)
-    comps = sorted(api.get("/v1/competitions", kind="competitions").get("data", []), key=lambda x: x["name"])
+    try:
+        comps = sorted(api.get("/v1/competitions", kind="competitions").get("data", []), key=lambda x: x["name"])
+    except ApiError as e:
+        if args.json: sys.stderr.write(e.message + "\n"); sys.exit(1)
+        box("Stopped", [c(RED, e.message)], RED); sys.exit(1)
     comp = None
     if args.competition:
         want = args.competition.strip().lower()

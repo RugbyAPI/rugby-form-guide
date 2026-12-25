@@ -62,6 +62,8 @@ Prints only the document: no prompts, no progress. It never asks for anything, s
 
 Exit codes: `0` done, `1` key refused or network problem, `2` bad arguments, `3` your plan does not include form (Archive needed).
 
+Every endpoint is in the [documentation](https://rugbyapi.com/documentation). Questions go to [support](https://rugbyapi.com/support).
+
 ## Licence
 
 MIT. The data belongs to rugbyAPI's terms: https://rugbyapi.com/legal/terms

@@ -9,7 +9,7 @@ points for and against, home and away record, and the head-to-head. One command,
 
 Everything comes from the public rugbyAPI (https://rugbyapi.com/documentation). Standard library only.
 """
-import argparse, datetime as dt, hashlib, json, os, sys, threading, time, itertools
+import argparse, datetime as dt, hashlib, http.client, json, os, sys, threading, time, itertools
 import urllib.request, urllib.error, urllib.parse
 
 BASE = os.environ.get("RUGBYAPI_BASE", "https://api.rugbyapi.com").rstrip("/")
@@ -144,7 +144,7 @@ class Api:
             try: err = json.loads(e.read().decode("utf-8")).get("error", {})
             except Exception: err = {}
             raise ApiError(e.code, err.get("code", "http_" + str(e.code)), err.get("message", str(e)))
-        except OSError as e:  # no connection, or one that went quiet part way
+        except (OSError, http.client.HTTPException) as e:  # no connection, or one that stopped part way
             raise ApiError(0, "network", "Could not reach " + BASE + ": " + str(getattr(e, "reason", e)))
         self.calls += 1
         if ttl:
